@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>헬리코박터균 표적 치료 시뮬레이터: pH 감응형 3단 캡슐 전략</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', '"Inter"', 'sans-serif'],
+          },
+          colors: {
+            lab: {
+              bg: '#0b1220',
+              panel: '#111b2e',
+              border: '#1f304d',
+              accent: '#38bdf8',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              rose: '#f43f5e',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 커스텀 스크롤바 및 슬라이더 스타일 */
+    body {
+      background-color: #0b1220;
+      color: #e2e8f0;
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+    }
+
+    input[type='range'].sim-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      background: #1e293b;
+      outline: none;
+    }
+
+    input[type='range'].sim-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type='range'].sim-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type='range'].sim-slider::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+    }
+
+    .glass-card {
+      background: rgba(17, 27, 46, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      backdrop-filter: blur(8px);
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 300px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- 전체 컨테이너 -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
+    <!-- 1. 상단 헤더 -->
+    <header class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-xl shadow-black/25">
+      <div class="space-y-1.5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-semibold tracking-wide">
+          <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+          인터랙티브 생화학·약물전달 시뮬레이터
+        </div>
+        <h1 class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
+          헬리코박터균 표적 치료 시뮬레이터:
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-cyan-300 to-emerald-400">
+            pH 감응형 3단 캡슐 전략
+          </span>
+        </h1>
+        <p class="text-sm text-slate-300">
+          균이 만든 국소 중화 구역(pH 6~7)을 역으로 스위치 삼는 고안 전략과 기존 치료 방식을 실시간으로 비교해 보세요.
+        </p>
+      </div>
+
+      <!-- 2. 치료 방식 선택 탭/버튼 (3가지) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-900/80 p-1.5 rounded-xl border border-slate-700/70 shrink-0" role="tablist" aria-label="치료 방식 선택">
+        <button
+          id="btn-mode-antibiotic"
+          onclick="setMode('antibiotic')"
+          class="mode-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 text-slate-300 hover:text-white hover:bg-slate-800/80 cursor-pointer"
+        >
+          일반 항생제 단독
+        </button>
+        <button
+          id="btn-mode-urease"
+          onclick="setMode('urease')"
+          class="mode-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 text-slate-300 hover:text-white hover:bg-slate-800/80 cursor-pointer"
+        >
+          우레아제 억제제 단독
+        </button>
+        <button
+          id="btn-mode-capsule"
+          onclick="setMode('capsule')"
+          class="mode-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 bg-gradient-to-r from-sky-500 to-emerald-500 text-white shadow-lg shadow-sky-500/25 cursor-pointer"
+        >
+          pH 감응형 3단 캡슐 (고안 방식)
+        </button>
+      </div>
+    </header>
+
+    <!-- 메인 레이아웃: 좌측 캔버스 + 컨트롤 / 우측 실시간 지표 대시보드 -->
+    <main class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <!-- 좌측 메인 시뮬레이션 영역 (8 cols) -->
+      <section class="xl:col-span-8 space-y-4">
+        <!-- 캔버스 카드 -->
+        <div class="glass-card rounded-2xl p-3 sm:p-4 shadow-xl shadow-black/25 space-y-3">
+          <!-- 상단 상태 배지 & 범례 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div class="flex items-center gap-2">
+              <span id="live-badge" class="px-2.5 py-1 rounded-md text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                고안 방식: pH 감응형 3단 캡슐
+              </span>
+              <span id="step-status-label" class="text-xs sm:text-sm font-semibold text-slate-200">
+                ① 강산성 통과 대기
+              </span>
+            </div>
+            <!-- 범례 -->
+            <div class="flex flex-wrap items-center gap-3 text-[11px] sm:text-xs text-slate-300">
+              <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></i>항생제</span>
+              <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></i>우레아제 억제제</span>
+              <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-teal-300/80 border border-teal-200 inline-block"></i>중화 구역</span>
+              <span class="inline-flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></i>장내 유익균</span>
+            </div>
+          </div>
+
+          <!-- 반응형 캔버스 -->
+          <div class="canvas-wrapper bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+            <canvas id="simCanvas"></canvas>
+          </div>
+
+          <!-- 3. 스텝 인디케이터 -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <button onclick="jumpToStep(0)" id="step-pill-0" class="step-pill text-left p-2.5 rounded-xl border transition-all cursor-pointer">
+              <div class="text-[11px] font-bold opacity-80">STEP 1</div>
+              <div class="text-xs font-semibold truncate">① 강산성 통과</div>
+            </button>
+            <button onclick="jumpToStep(1)" id="step-pill-1" class="step-pill text-left p-2.5 rounded-xl border transition-all cursor-pointer">
+              <div class="text-[11px] font-bold opacity-80">STEP 2</div>
+              <div class="text-xs font-semibold truncate">② 중화 구역 도착(ON)</div>
+            </button>
+            <button onclick="jumpToStep(2)" id="step-pill-2" class="step-pill text-left p-2.5 rounded-xl border transition-all cursor-pointer">
+              <div class="text-[11px] font-bold opacity-80">STEP 3</div>
+              <div class="text-xs font-semibold truncate">③ 방어막 파괴</div>
+            </button>
+            <button onclick="jumpToStep(3)" id="step-pill-3" class="step-pill text-left p-2.5 rounded-xl border transition-all cursor-pointer">
+              <div class="text-[11px] font-bold opacity-80">STEP 4</div>
+              <div class="text-xs font-semibold truncate">④ 사멸 & 유익균 보호</div>
+            </button>
+          </div>
+
+          <!-- 재생 컨트롤 + 진행 슬라이더 -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-slate-900/75 border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                id="btn-play"
+                onclick="togglePlay()"
+                class="flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-bold text-sm transition cursor-pointer"
+              >
+                <svg id="icon-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+                <svg id="icon-pause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                </svg>
+                <span id="btn-play-text">재생</span>
+              </button>
+              <button
+                onclick="resetSim()"
+                class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-semibold text-sm border border-slate-700 transition cursor-pointer"
+              >
+                초기화
+              </button>
+            </div>
+
+            <div class="flex-1 flex items-center gap-3">
+              <span class="text-xs font-semibold text-slate-400 shrink-0">진행도</span>
+              <input
+                id="progress-slider"
+                type="range"
+                min="0"
+                max="100"
+                step="0.5"
+                value="0"
+                class="sim-slider w-full"
+                aria-label="시뮬레이션 진행 단계 슬라이더"
+              />
+              <span id="progress-percent" class="text-xs font-mono font-bold text-sky-300 w-10 text-right shrink-0">0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. 각 모드별 핵심 원리 및 기대효과 요약 카드 -->
+        <div class="glass-card rounded-2xl p-5 shadow-xl shadow-black/25 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="summary-title" class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+              pH 감응형 3단 캡슐: 핵심 원리 및 기대효과
+            </h2>
+            <span id="summary-tag" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              최적 시너지
+            </span>
+          </div>
+          <p id="summary-desc" class="text-sm text-slate-300 leading-relaxed"></p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1" id="summary-points">
+            <!-- JS에서 동적 생성 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 우측 실시간 지표 대시보드 (4 cols) -->
+      <aside class="xl:col-span-4 space-y-4">
+        <div class="glass-card rounded-2xl p-5 shadow-xl shadow-black/25 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+              실시간 지표 대시보드
+            </h2>
+            <span class="text-[11px] font-mono text-slate-400">REAL-TIME</span>
+          </div>
+
+          <!-- 지표 1: 국소 pH 수치 -->
+          <div class="space-y-2">
+            <div class="flex items-end justify-between">
+              <div>
+                <div class="text-xs font-semibold text-slate-400">균 주변 국소 pH 수치</div>
+                <div class="text-[11px] text-slate-500">정상 위산: pH 1.5 ~ 2.0 / 중화 구역: pH 6.8</div>
+              </div>
+              <div id="metric-ph" class="text-2xl font-extrabold font-mono text-teal-300">6.8</div>
+            </div>
+            <!-- pH 스펙트럼 바 -->
+            <div class="relative h-3 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-teal-400 p-0.5">
+              <div
+                id="bar-ph-marker"
+                class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-2 border-slate-900 shadow-lg transition-all duration-150"
+                style="left: 90%"
+              ></div>
+            </div>
+            <div class="flex justify-between text-[10px] font-mono text-slate-500">
+              <span>1.0 (강산성)</span>
+              <span>4.0 (약산성)</span>
+              <span>7.0 (중성)</span>
+            </div>
+          </div>
+
+          <!-- 지표 2: 헬리코박터균 생존율 -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-300">헬리코박터균 생존율</span>
+              <span id="metric-hp" class="font-mono font-bold text-rose-400 text-sm">100%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+              <div id="bar-hp" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 rounded-full transition-all duration-150" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- 지표 3: 장내 유익균(마이크로바이옴) 보존율 -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-300">장내 유익균 보존율</span>
+              <span id="metric-micro" class="font-mono font-bold text-emerald-400 text-sm">100%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+              <div id="bar-micro" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-150" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <!-- 지표 4: 항생제 내성 위험도 -->
+          <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300">항생제 내성 위험도</span>
+              <span id="metric-res-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                낮음
+              </span>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="flex-1 h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="bar-res" class="h-full bg-emerald-400 rounded-full transition-all duration-150" style="width: 15%"></div>
+              </div>
+              <span id="metric-res-val" class="text-xs font-mono font-bold text-slate-200 w-9 text-right">15</span>
+            </div>
+          </div>
+
+          <!-- 지표 5: 유효 항생제 필요량(MIC) 비교 -->
+          <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300">유효 항생제 필요량(MIC) 비교</span>
+              <span class="text-[10px] font-mono text-sky-400">상대 지수</span>
+            </div>
+            <!-- 비교 바 1: 일반 항생제 단독 -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-slate-400">일반 항생제 단독</span>
+                <span class="font-mono font-semibold text-rose-300">100% (고용량 필요)</span>
+              </div>
+              <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-rose-500/80 rounded-full w-full"></div>
+              </div>
+            </div>
+            <!-- 비교 바 2: pH 감응형 3단 캡슐 -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px]">
+                <span class="text-sky-300 font-semibold">3단 캡슐 (억제제 병행)</span>
+                <span class="font-mono font-semibold text-emerald-300">약 25~30% (소량)</span>
+              </div>
+              <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full w-[28%]"></div>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug pt-1">
+              우레아제 억제제로 중화막을 먼저 무너뜨리면 세균이 산 스트레스에 노출되어 <strong class="text-slate-200">훨씬 낮은 농도(MIC 감소)</strong>로도 사멸 효과를 기대할 수 있습니다.
+            </p>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- 하단 안내 -->
+    <footer class="text-center text-xs text-slate-500 pb-2">
+      ※ 본 시뮬레이터는 탐구·발표용 개념 시각화 모델이며, 실제 수치는 이해를 돕기 위한 상대적 예시입니다.
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 헬리코박터균 표적 치료 시뮬레이터 로직
+     * - 모드: 'antibiotic' | 'urease' | 'capsule'
+     * - 진행도(progress): 0 ~ 100
+     *   STEP 1 (0 ~ 25): 강산성 통과
+     *   STEP 2 (25 ~ 50): 중화 구역 도착(스위치 ON)
+     *   STEP 3 (50 ~ 75): 방어막 파괴(우레아제 억제제)
+     *   STEP 4 (75 ~ 100): 소량 항생제 사멸 & 유익균 보호
+     * =========================================================================
+     */
+
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let currentMode = 'capsule'; // 기본값: 고안 방식
+    let progress = 0; // 0 ~ 100
+    let isPlaying = false;
+    let animationId = null;
+    let lastTimestamp = 0;
+    let timeTick = 0; // 미세 부유 애니메이션용
+
+    // 각 모드별 설명 콘텐츠
+    const MODE_INFO = {
+      antibiotic: {
+        badge: '기존 방식: 일반 항생제 단독',
+        badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-400/30',
+        title: '일반 항생제 단독: 무차별 노출과 내성 한계',
+        tag: '내성·유익균 손실 우려',
+        tagClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+        desc: '고용량 항생제가 위 내강과 장관 전체로 퍼지면서 헬리코박터균뿐만 아니라 정상 장내 유익균(마이크로바이옴)에도 영향을 줍니다. 또한 암모니아 중화막이 유지되어 균 일부가 버티며 항생제 내성 위험이 높아집니다.',
+        points: [
+          { label: '표적 집중도', value: '낮음 (전신·위장 전체 확산)', color: 'text-rose-300' },
+          { label: '장내 유익균', value: '크게 감소 (균형 붕괴)', color: 'text-rose-300' },
+          { label: '항생제 내성 위험', value: '높음 (고용량·반복 노출)', color: 'text-amber-300' },
+        ],
+      },
+      urease: {
+        badge: '기존 방식: 우레아제 억제제 단독',
+        badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
+        title: '우레아제 억제제 단독: 방어막 약화, 살균력 한계',
+        tag: '단독 박멸 어려움',
+        tagClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+        desc: '우레아제 효소의 니켈 이온(Ni²⁺) 활성 부위나 플랩을 차단해 암모니아(NH₃) 생성을 줄이고 국소 pH를 낮춥니다. 하지만 직접적인 살균제가 아니기 때문에 점막 속에 자리 잡은 균이 완전히 사멸하지 않고 버티는 한계가 있습니다.',
+        points: [
+          { label: '산 중화 방어막', value: '약화 성공 (국소 산성화)', color: 'text-emerald-300' },
+          { label: '직접 살균력', value: '부족 (균 잔존 가능)', color: 'text-amber-300' },
+          { label: '장내 유익균', value: '대부분 보존', color: 'text-emerald-300' },
+        ],
+      },
+      capsule: {
+        badge: '고안 방식: pH 감응형 3단 캡슐',
+        badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
+        title: 'pH 감응형 3단 캡슐: 핵심 원리 및 기대효과',
+        tag: '최적 시너지',
+        tagClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+        desc: '강산성(정상 위산, pH 1~2)에서는 코팅이 닫혀 통과하다가 균이 만들어 둔 중성~약염기성 구역(pH 6~7)에서만 스위치 ON처럼 열립니다. 이어서 우레아제 억제제가 방어막을 먼저 허물고 소량 항생제가 직접 타격해 균은 효과적으로 사멸하고 장내 유익균은 안전하게 보호합니다.',
+        points: [
+          { label: '표적 스위치', value: '중화 구역에서만 코팅 해제', color: 'text-sky-300' },
+          { label: 'MIC & 내성 위험', value: '필요량 감소 · 내성 위험 완화', color: 'text-emerald-300' },
+          { label: '장내 유익균', value: '90% 이상 높게 보존', color: 'text-emerald-300' },
+        ],
+      },
+    };
+
+    // 고정된 난수 시드 기반 헬리코박터균 및 유익균 위치 데이터
+    const H_PYLORI_LIST = [
+      { rx: 0.36, ry: 0.56, angle: 0.2 },
+      { rx: 0.42, ry: 0.50, angle: -0.4 },
+      { rx: 0.48, ry: 0.58, angle: 0.5 },
+      { rx: 0.53, ry: 0.51, angle: -0.2 },
+      { rx: 0.44, ry: 0.62, angle: 0.1 },
+      { rx: 0.39, ry: 0.61, angle: -0.6 },
+    ];
+
+    const MICROBIOME_LIST = [
+      { rx: 0.78, ry: 0.71, r: 8 },
+      { rx: 0.83, ry: 0.68, r: 9 },
+      { rx: 0.87, ry: 0.73, r: 7 },
+      { rx: 0.91, ry: 0.67, r: 8 },
+      { rx: 0.81, ry: 0.77, r: 7 },
+      { rx: 0.86, ry: 0.79, r: 9 },
+      { rx: 0.92, ry: 0.76, r: 7 },
+      { rx: 0.76, ry: 0.78, r: 6 },
+    ];
+
+    // 일반 항생제 살포용 입자 위치
+    const BROAD_ANTIBIOTIC_PARTICLES = Array.from({ length: 34 }, (_, i) => ({
+      startX: 0.08 + ((i * 0.097) % 0.84),
+      startY: 0.05 + ((i * 0.053) % 0.12),
+      targetX: 0.08 + ((i * 0.271) % 0.86),
+      targetY: 0.26 + ((i * 0.193) % 0.56),
+      delay: (i % 8) * 3,
+    }));
+
+    // 우레아제 억제제 단독 입자 위치
+    const UREASE_ALONE_PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+      startX: 0.22 + ((i * 0.045) % 0.45),
+      startY: 0.06,
+      targetX: 0.30 + ((i * 0.13) % 0.30),
+      targetY: 0.45 + ((i * 0.09) % 0.22),
+      delay: (i % 6) * 4,
+    }));
+
+    // 캔버스 리사이즈 대응
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderScene();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // 모드 전환
+    function setMode(mode) {
+      currentMode = mode;
+      // 버튼 스타일 업데이트
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.className =
+          'mode-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 text-slate-300 hover:text-white hover:bg-slate-800/80 cursor-pointer';
+      });
+      const activeBtn = document.getElementById(`btn-mode-${mode}`);
+      if (mode === 'capsule') {
+        activeBtn.className =
+          'mode-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 bg-gradient-to-r from-sky-500 to-emerald-500 text-white shadow-lg shadow-sky-500/25 cursor-pointer';
+      } else if (mode === 'antibiotic') {
+        activeBtn.className =
+          'mode-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 bg-rose-500/90 text-white shadow-lg shadow-rose-500/25 cursor-pointer';
+      } else {
+        activeBtn.className =
+          'mode-btn px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all duration-200 bg-amber-500/90 text-slate-950 shadow-lg shadow-amber-500/25 cursor-pointer';
+      }
+
+      updateSummaryCard();
+      progress = 0;
+      document.getElementById('progress-slider').value = 0;
+      updateMetricsAndUI();
+      renderScene();
+    }
+
+    // 요약 카드 업데이트
+    function updateSummaryCard() {
+      const info = MODE_INFO[currentMode];
+      const liveBadge = document.getElementById('live-badge');
+      liveBadge.textContent = info.badge;
+      liveBadge.className = `px-2.5 py-1 rounded-md text-xs font-bold border ${info.badgeClass}`;
+
+      document.getElementById('summary-title').innerHTML =
+        `<span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>${info.title}`;
+      const tagEl = document.getElementById('summary-tag');
+      tagEl.textContent = info.tag;
+      tagEl.className = `text-[11px] font-bold px-2.5 py-1 rounded-full border ${info.tagClass}`;
+
+      document.getElementById('summary-desc').textContent = info.desc;
+
+      const pointsEl = document.getElementById('summary-points');
+      pointsEl.innerHTML = info.points
+        .map(
+          (p) => `
+          <div class="rounded-xl bg-slate-900/75 border border-slate-800 p-3">
+            <div class="text-[11px] text-slate-400 font-medium">${p.label}</div>
+            <div class="text-xs sm:text-sm font-bold mt-0.5 ${p.color}">${p.value}</div>
+          </div>`
+        )
+        .join('');
+    }
+
+    // 재생/일시정지 토글
+    function togglePlay() {
+      if (progress >= 100 && !isPlaying) {
+        progress = 0;
+      }
+      isPlaying = !isPlaying;
+      updatePlayButtonUI();
+      if (isPlaying) {
+        lastTimestamp = performance.now();
+        if (!animationId) {
+          animationId = requestAnimationFrame(loop);
+        }
+      }
+    }
+
+    function updatePlayButtonUI() {
+      const playIcon = document.getElementById('icon-play');
+      const pauseIcon = document.getElementById('icon-pause');
+      const playText = document.getElementById('btn-play-text');
+      if (isPlaying) {
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        playText.textContent = '일시정지';
+      } else {
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        playText.textContent = progress >= 100 ? '다시 재생' : '재생';
+      }
+    }
+
+    function resetSim() {
+      isPlaying = false;
+      progress = 0;
+      document.getElementById('progress-slider').value = 0;
+      updatePlayButtonUI();
+      updateMetricsAndUI();
+      renderScene();
+    }
+
+    function jumpToStep(stepIdx) {
+      const targets = [12, 38, 65, 96];
+      progress = targets[stepIdx] || 0;
+      document.getElementById('progress-slider').value = progress;
+      isPlaying = false;
+      updatePlayButtonUI();
+      updateMetricsAndUI();
+      renderScene();
+    }
+
+    // 슬라이더 조작
+    document.getElementById('progress-slider').addEventListener('input', (e) => {
+      progress = parseFloat(e.target.value);
+      isPlaying = false;
+      updatePlayButtonUI();
+      updateMetricsAndUI();
+      renderScene();
+    });
+
+    // 실시간 수치 계산
+    function getMetrics(mode, p) {
+      const t = Math.max(0, Math.min(1, p / 100));
+      let ph = 6.8;
+      let hp = 100;
+      let micro = 100;
+      let res = 15;
+
+      if (mode === 'antibiotic') {
+        // 중화 구역은 거의 유지(6.8 -> 6.4), 균 일부 생존(100 -> 38), 유익균 대량 손실(100 -> 32), 내성 위험 상승(15 -> 84)
+        ph = 6.8 - 0.4 * easeOut(t);
+        hp = 100 - 62 * Math.max(0, (t - 0.25) / 0.75);
+        micro = 100 - 68 * Math.max(0, (t - 0.25) / 0.75);
+        res = 15 + 69 * easeOut(t);
+      } else if (mode === 'urease') {
+        // 중화 구역 붕괴(6.8 -> 2.7), 균은 완전히 죽지 않고 버팀(100 -> 72), 유익균 거의 보존(100 -> 96), 내성 낮음(15 -> 18)
+        ph = 6.8 - 4.1 * Math.max(0, (t - 0.25) / 0.65);
+        hp = 100 - 28 * Math.max(0, (t - 0.45) / 0.55);
+        micro = 100 - 4 * t;
+        res = 15 + 3 * t;
+      } else {
+        // pH 감응형 3단 캡슐
+        // 0~0.25: 강산 통과(변화 없음)
+        // 0.25~0.5: 도착 & 코팅 해제
+        // 0.5~0.75: 억제제 방출 -> pH 6.8 -> 2.3 급락
+        // 0.75~1.0: 소량 항생제 사멸 -> 균 100% -> 4%, 유익균 95% 보존, 내성 위험 낮음(18)
+        const pDrop = Math.max(0, Math.min(1, (t - 0.48) / 0.30));
+        ph = 6.8 - 4.5 * easeOut(pDrop);
+
+        const hpDrop = Math.max(0, Math.min(1, (t - 0.65) / 0.32));
+        hp = 100 - 96 * easeOut(hpDrop);
+
+        micro = 100 - 5 * Math.max(0, (t - 0.55) / 0.45);
+        res = 15 + 6 * Math.max(0, (t - 0.5) / 0.5);
+      }
+
+      return {
+        ph: Math.max(1.5, Math.min(7.0, ph)),
+        hp: Math.max(0, Math.min(100, Math.round(hp))),
+        micro: Math.max(0, Math.min(100, Math.round(micro))),
+        res: Math.max(0, Math.min(100, Math.round(res))),
+      };
+    }
+
+    function easeOut(x) {
+      const c = Math.max(0, Math.min(1, x));
+      return 1 - Math.pow(1 - c, 2.5);
+    }
+
+    function updateMetricsAndUI() {
+      const m = getMetrics(currentMode, progress);
+
+      document.getElementById('progress-percent').textContent = `${Math.round(progress)}%`;
+      document.getElementById('progress-slider').value = progress;
+
+      // 국소 pH
+      const phEl = document.getElementById('metric-ph');
+      phEl.textContent = m.ph.toFixed(1);
+      phEl.className =
+        'text-2xl font-extrabold font-mono ' +
+        (m.ph >= 5.0 ? 'text-teal-300' : m.ph >= 3.5 ? 'text-amber-300' : 'text-rose-400');
+      const phPos = ((m.ph - 1.0) / 6.0) * 100;
+      document.getElementById('bar-ph-marker').style.left = `${Math.max(4, Math.min(96, phPos))}%`;
+
+      // 헬리코박터균 생존율
+      document.getElementById('metric-hp').textContent = `${m.hp}%`;
+      document.getElementById('bar-hp').style.width = `${m.hp}%`;
+
+      // 장내 유익균 보존율
+      document.getElementById('metric-micro').textContent = `${m.micro}%`;
+      document.getElementById('bar-micro').style.width = `${m.micro}%`;
+
+      // 항생제 내성 위험도
+      document.getElementById('metric-res-val').textContent = m.res;
+      document.getElementById('bar-res').style.width = `${m.res}%`;
+      const resBadge = document.getElementById('metric-res-badge');
+      const resBar = document.getElementById('bar-res');
+      if (m.res < 35) {
+        resBadge.textContent = '낮음';
+        resBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        resBar.className = 'h-full bg-emerald-400 rounded-full transition-all duration-150';
+      } else if (m.res < 65) {
+        resBadge.textContent = '보통';
+        resBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+        resBar.className = 'h-full bg-amber-400 rounded-full transition-all duration-150';
+      } else {
+        resBadge.textContent = '높음';
+        resBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30';
+        resBar.className = 'h-full bg-rose-500 rounded-full transition-all duration-150';
+      }
+
+      // 스텝 인디케이터 업데이트
+      const stepIdx = progress < 25 ? 0 : progress < 50 ? 1 : progress < 75 ? 2 : 3;
+      const stepLabels = [
+        '① 강산성 통과 (위산 pH 1~2)',
+        '② 균 밀집 중화 구역 도착 (스위치 ON)',
+        '③ 우레아제 억제제로 암모니아 방어막 파괴',
+        '④ 소량 항생제 직접 사멸 & 유익균 보호',
+      ];
+      document.getElementById('step-status-label').textContent = stepLabels[stepIdx];
+
+      for (let i = 0; i < 4; i++) {
+        const pill = document.getElementById(`step-pill-${i}`);
+        if (i === stepIdx) {
+          pill.className =
+            'step-pill text-left p-2.5 rounded-xl border border-sky-400 bg-sky-500/20 text-sky-200 transition-all cursor-pointer shadow-md shadow-sky-500/15';
+        } else if (i < stepIdx) {
+          pill.className =
+            'step-pill text-left p-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 transition-all cursor-pointer';
+        } else {
+          pill.className =
+            'step-pill text-left p-2.5 rounded-xl border border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 transition-all cursor-pointer';
+        }
+      }
+    }
+
+    // 애니메이션 루프
+    function loop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+      timeTick += dt;
+
+      if (isPlaying) {
+        progress += dt * 11; // 약 9초면 완주
+        if (progress >= 100) {
+          progress = 100;
+          isPlaying = false;
+          updatePlayButtonUI();
+        }
+        updateMetricsAndUI();
+      }
+
+      renderScene();
+      animationId = requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 캔버스 렌더링 함수
+    // =========================================================================
+    function renderScene() {
+      const w = canvas.parentElement.clientWidth;
+      const h = canvas.parentElement.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const m = getMetrics(currentMode, progress);
+
+      // 1. 위산 구역 (상단 pH 1~2, 붉은/주황 톤 그라디언트)
+      const acidGrad = ctx.createLinearGradient(0, 0, 0, h * 0.40);
+      acidGrad.addColorStop(0, '#5f181f');
+      acidGrad.addColorStop(0.55, '#8c2d19');
+      acidGrad.addColorStop(1, '#473026');
+      ctx.fillStyle = acidGrad;
+      ctx.fillRect(0, 0, w, h * 0.42);
+
+      // 2. 위 점액층 (중간층)
+      const mucusGrad = ctx.createLinearGradient(0, h * 0.36, 0, h * 0.72);
+      mucusGrad.addColorStop(0, '#2a394a');
+      mucusGrad.addColorStop(1, '#1e2c3d');
+      ctx.fillStyle = mucusGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.38);
+      for (let x = 0; x <= w; x += 24) {
+        const wave = Math.sin(x * 0.015 + timeTick * 1.1) * 5;
+        ctx.lineTo(x, h * 0.38 + wave);
+      }
+      ctx.lineTo(w, h * 0.74);
+      ctx.lineTo(0, h * 0.74);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3. 장내 유익균(마이크로바이옴) 구역 (우측 하단 별도 영역)
+      const microZoneX = w * 0.70;
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.08)';
+      ctx.beginPath();
+      ctx.roundRect(microZoneX, h * 0.56, w * 0.27, h * 0.27, 16);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4. 위 상피세포층 (하단)
+      drawEpithelium(w, h);
+
+      // 구역 텍스트 라벨
+      ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+      ctx.fillStyle = '#fecaca';
+      ctx.fillText('위산 구역 (pH 1~2 강산성)', 16, 26);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('위 점액층', 16, h * 0.45);
+
+      ctx.fillStyle = '#6ee7b7';
+      ctx.textAlign = 'center';
+      ctx.fillText('장내 유익균 구역', microZoneX + w * 0.135, h * 0.61);
+      ctx.textAlign = 'left';
+
+      // 5. 국소 중화 구역 (pH 6~7, 연초록/파란 톤 반투명 원형 막)
+      const zoneCx = w * 0.44;
+      const zoneCy = h * 0.56;
+      const zoneR = Math.min(w, h) * 0.21;
+      const phAlpha = Math.max(0.06, ((m.ph - 2.0) / 5.0) * 0.45);
+      const zoneGrad = ctx.createRadialGradient(zoneCx, zoneCy, zoneR * 0.15, zoneCx, zoneCy, zoneR);
+      zoneGrad.addColorStop(0, `rgba(45, 212, 191, ${phAlpha * 1.15})`);
+      zoneGrad.addColorStop(0.75, `rgba(56, 189, 248, ${phAlpha * 0.7})`);
+      zoneGrad.addColorStop(1, `rgba(56, 189, 248, 0)`);
+
+      ctx.fillStyle = zoneGrad;
+      ctx.beginPath();
+      ctx.arc(zoneCx, zoneCy, zoneR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 중화 구역 테두리 점선
+      if (m.ph > 2.8) {
+        ctx.strokeStyle = `rgba(94, 234, 212, ${Math.min(0.85, phAlpha * 1.8)})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(zoneCx, zoneCy, zoneR * 0.92, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#ccfbf1';
+        ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`중화 구역 (pH ${m.ph.toFixed(1)})`, zoneCx, zoneCy - zoneR * 0.98);
+        ctx.textAlign = 'left';
+      } else {
+        ctx.fillStyle = '#fda4af';
+        ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`방어막 붕괴! (pH ${m.ph.toFixed(1)})`, zoneCx, zoneCy - zoneR * 0.98);
+        ctx.textAlign = 'left';
+      }
+
+      // 6. 헬리코박터균 그리기
+      const aliveHpCount = Math.ceil((m.hp / 100) * H_PYLORI_LIST.length);
+      H_PYLORI_LIST.forEach((b, idx) => {
+        const bx = w * b.rx + Math.sin(timeTick * 1.8 + idx) * 4;
+        const by = h * b.ry + Math.cos(timeTick * 1.5 + idx) * 3;
+        const isAlive = idx < aliveHpCount;
+        drawHPylori(bx, by, b.angle + Math.sin(timeTick + idx) * 0.1, isAlive ? 1 : 0.22);
+      });
+
+      // 7. 장내 유익균 그리기
+      const aliveMicroCount = Math.ceil((m.micro / 100) * MICROBIOME_LIST.length);
+      MICROBIOME_LIST.forEach((mb, idx) => {
+        const mx = w * mb.rx + Math.sin(timeTick * 1.2 + idx * 1.7) * 2.5;
+        const my = h * mb.ry + Math.cos(timeTick * 1.1 + idx) * 2;
+        const alive = idx < aliveMicroCount;
+        ctx.beginPath();
+        ctx.arc(mx, my, mb.r, 0, Math.PI * 2);
+        ctx.fillStyle = alive ? '#10b981' : 'rgba(100, 116, 139, 0.25)';
+        ctx.fill();
+        if (alive) {
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      });
+
+      // 8. 선택된 모드별 약물 / 캡슐 애니메이션
+      if (currentMode === 'antibiotic') {
+        drawAntibioticMode(w, h);
+      } else if (currentMode === 'urease') {
+        drawUreaseMode(w, h);
+      } else {
+        drawCapsuleMode(w, h, zoneCx, zoneCy);
+      }
+    }
+
+    function drawEpithelium(w, h) {
+      const topY = h * 0.84;
+      const cellCount = Math.max(12, Math.floor(w / 46));
+      const cellW = w / cellCount;
+      for (let i = 0; i < cellCount; i++) {
+        const x = i * cellW;
+        const grad = ctx.createLinearGradient(x, topY, x, h);
+        grad.addColorStop(0, '#c08497');
+        grad.addColorStop(1, '#7c4d63');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(x + 1, topY, cellW - 2, h - topY + 8, [10, 10, 0, 0]);
+        ctx.fill();
+
+        // 세포핵
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(x + cellW / 2, topY + (h - topY) * 0.52, cellW * 0.16, (h - topY) * 0.18, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#fce7f3';
+      ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+      ctx.fillText('위 상피세포층', 16, h - 10);
+    }
+
+    function drawHPylori(x, y, angle, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.globalAlpha = alpha;
+
+      // 편모
+      ctx.strokeStyle = alpha > 0.5 ? '#fde047' : '#64748b';
+      ctx.lineWidth = 1.5;
+      for (let f = -1; f <= 1; f++) {
+        ctx.beginPath();
+        ctx.moveTo(-14, f * 3);
+        ctx.quadraticCurveTo(-22, f * 7 + Math.sin(timeTick * 8 + f) * 3, -29, f * 4);
+        ctx.stroke();
+      }
+
+      // 나선형 몸체
+      ctx.strokeStyle = alpha > 0.5 ? '#a78bfa' : '#475569';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-13, 0);
+      ctx.bezierCurveTo(-5, -7, 5, 7, 13, 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawAntibioticMode(w, h) {
+      BROAD_ANTIBIOTIC_PARTICLES.forEach((pt) => {
+        const localT = Math.max(0, Math.min(1, (progress - pt.delay) / 60));
+        if (localT <= 0) return;
+        const x = w * (pt.startX + (pt.targetX - pt.startX) * easeOut(localT));
+        const y = h * (pt.startY + (pt.targetY - pt.startY) * easeOut(localT));
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fb7185';
+        ctx.fill();
+      });
+    }
+
+    function drawUreaseMode(w, h) {
+      UREASE_ALONE_PARTICLES.forEach((pt) => {
+        const localT = Math.max(0, Math.min(1, (progress - pt.delay) / 65));
+        if (localT <= 0) return;
+        const x = w * (pt.startX + (pt.targetX - pt.startX) * easeOut(localT));
+        const y = h * (pt.startY + (pt.targetY - pt.startY) * easeOut(localT));
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fill();
+      });
+    }
+
+    function drawCapsuleMode(w, h, zoneCx, zoneCy) {
+      const startX = w * 0.14;
+      const startY = h * 0.12;
+      const targetX = zoneCx;
+      const targetY = zoneCy - 18;
+
+      // 캡슐 이동 (0 -> 45%)
+      const moveT = easeOut(Math.max(0, Math.min(1, progress / 42)));
+      const cx = startX + (targetX - startX) * moveT;
+      const cy = startY + (targetY - startY) * moveT;
+
+      // 외층 코팅 녹아 열림 (38 -> 55%)
+      const openT = Math.max(0, Math.min(1, (progress - 38) / 18));
+
+      // 캡슐 본체 그리기
+      if (openT < 1) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.globalAlpha = 1 - openT * 0.7;
+
+        // 좌측 반쪽
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(-20 - openT * 18, -11, 20, 22, [11, 0, 0, 11]);
+        ctx.fill();
+
+        // 우측 반쪽
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath();
+        ctx.roundRect(openT * 18, -11, 20, 22, [0, 11, 11, 0]);
+        ctx.fill();
+
+        // 닫힌 pH 감응 코팅 테두리
+        if (progress < 38) {
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-22, -13, 44, 26, 13);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 상태 라벨
+        ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
+        ctx.fillStyle = '#e0f2fe';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          progress < 38 ? 'pH 감응 코팅 닫힘 (통과 중)' : '중화 구역 감지! 스위치 ON',
+          cx,
+          cy - 20
+        );
+        ctx.textAlign = 'left';
+      }
+
+      // 3단계: 우레아제 억제제 선행 방출 (48 -> 80%)
+      if (progress >= 48) {
+        const uT = easeOut(Math.max(0, Math.min(1, (progress - 48) / 28)));
+        for (let i = 0; i < 12; i++) {
+          const ang = (Math.PI * 2 * i) / 12 + timeTick * 0.4;
+          const dist = uT * Math.min(w, h) * 0.14;
+          ctx.beginPath();
+          ctx.arc(targetX + Math.cos(ang) * dist, targetY + 18 + Math.sin(ang) * dist * 0.75, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fill();
+        }
+      }
+
+      // 4단계: 소량 항생제 직접 타격 (64 -> 100%)
+      if (progress >= 64) {
+        const aT = easeOut(Math.max(0, Math.min(1, (progress - 64) / 30)));
+        H_PYLORI_LIST.forEach((b) => {
+          const px = targetX + (w * b.rx - targetX) * aT;
+          const py = targetY + (h * b.ry - targetY) * aT;
+          ctx.beginPath();
+          ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#fb7185';
+          ctx.fill();
+        });
+      }
+    }
+
+    // 초기 실행
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      updateSummaryCard();
+      updateMetricsAndUI();
+      lastTimestamp = performance.now();
+      animationId = requestAnimationFrame(loop);
+    });
+  </script>
+</body>
+</html>
